@@ -410,8 +410,8 @@ void FxController::init(FxMainWindow* main_window, FxSystemTrayView* system_tray
 void FxController::initPresets()
 {
 	Array<FxModel::Preset> presets;
-	auto working_dir = File::getCurrentWorkingDirectory();
-	FileSearchPath preset_search_path(File::addTrailingSeparator(working_dir.getFullPathName()) + L"Factsoft");
+	auto app_dir = File::getSpecialLocation(File::SpecialLocationType::currentExecutableFile).getParentDirectory();
+	FileSearchPath preset_search_path(File::addTrailingSeparator(app_dir.getFullPathName()) + L"Factsoft");
 	auto app_preset_paths = preset_search_path.findChildFiles(File::findFiles, false, "*.fac");
 	for (auto path : app_preset_paths)
 	{
