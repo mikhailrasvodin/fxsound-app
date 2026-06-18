@@ -242,6 +242,7 @@ private:
 	bool dfx_enabled_;
 	bool authenticated_;
 	bool output_changed_;
+	int device_change_poll_counter_;
     bool playback_device_available_;
 	String output_device_name_;
 	std::vector<SoundDevice> active_output_devices_;

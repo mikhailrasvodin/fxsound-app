@@ -131,6 +131,7 @@ FxController::FxController() : message_window_(L"FxSoundHotkeys", (WNDPROC) even
 
 	hotkeys_registered_ = false;
 	output_changed_ = false;
+	device_change_poll_counter_ = 0;
     playback_device_available_ = true;
 
 	device_count_ = 0;
@@ -671,7 +672,7 @@ void FxController::setOutput(const String output_device_id, bool notify)
                 // Auto-select preset for the output device if the preset is not modified by user
 				if (!FxModel::getModel().isPresetModified())
 				{
-					auto device_config = DeviceConfig::getDeviceConfig(settings_, sound_device.deviceFriendlyName.c_str());
+					auto device_config = DeviceConfig::getDeviceConfig(settings_, sound_device.pwszID.c_str(), sound_device.deviceFriendlyName.c_str());
 					if (device_config.preset.isNotEmpty())
 					{
 						auto selected_preset = FxModel::getModel().selectPreset(device_config.preset, false);
@@ -1014,11 +1015,12 @@ void FxController::initOutputs(std::vector<SoundDevice>& sound_devices)
 	}
 
 	FxModel::getModel().initOutputs(active_output_devices_);
+	device_count_ = (uint32_t)sound_devices.size();
 }
 
 void FxController::updateOutputs(std::vector<SoundDevice>& sound_devices)
 {	
-    auto previous_device_count = active_output_devices_.size();
+    auto previous_output_devices = active_output_devices_;
 
 	active_output_devices_.clear();
 
@@ -1031,9 +1033,32 @@ void FxController::updateOutputs(std::vector<SoundDevice>& sound_devices)
 	}
 
 	SoundDevice preferred_device;
+	bool active_outputs_changed = active_output_devices_.size() != previous_output_devices.size();
 
-    // New device is added, so update device configs and select preferred output device based on the updated device configs.
-	if (active_output_devices_.size() > previous_device_count)
+	if (!active_outputs_changed)
+	{
+		for (auto& output_device : active_output_devices_)
+		{
+			bool found = false;
+			for (auto& previous_output_device : previous_output_devices)
+			{
+				if (output_device.pwszID == previous_output_device.pwszID)
+				{
+					found = true;
+					break;
+				}
+			}
+
+			if (!found)
+			{
+				active_outputs_changed = true;
+				break;
+			}
+		}
+	}
+
+    // The active output set changed, so update device configs and select preferred output device based on priority.
+	if (active_outputs_changed)
 	{
 		DeviceConfig::updateDeviceConfigs(settings_, sound_devices);
 
@@ -1319,8 +1344,15 @@ void FxController::timerCallback()
 	if (output_changed_)
 	{
 		output_changed_ = false;
+		device_change_poll_counter_ = 0;
 		Thread::sleep(200);
 		return;
+	}
+
+	if (++device_change_poll_counter_ >= 10)
+	{
+		device_change_poll_counter_ = 0;
+		audio_passthru_->checkDeviceChanges();
 	}
 
     audio_passthru_->processTimer();
@@ -1382,8 +1414,37 @@ void FxController::onSoundDeviceChange(std::vector<SoundDevice> sound_devices)
 		FxModel::getModel().notifyOutputError();
 	}
 
-    // New device is added or removed, so update the output device list and select a preferred output device based on the updated device list.
-	if (sound_devices.size() != device_count_)
+	int active_output_count = 0;
+	bool active_outputs_changed = false;
+	for (auto sound_device : sound_devices)
+	{
+		if (sound_device.isRealDevice && sound_device.isActive && sound_device.deviceNumChannel >= 2)
+		{
+			active_output_count++;
+			bool found = false;
+			for (auto& output_device : active_output_devices_)
+			{
+				if (output_device.pwszID == sound_device.pwszID)
+				{
+					found = true;
+					break;
+				}
+			}
+
+			if (!found)
+			{
+				active_outputs_changed = true;
+			}
+		}
+	}
+
+	if (active_output_count != active_output_devices_.size())
+	{
+		active_outputs_changed = true;
+	}
+
+    // New device is added/removed or an existing endpoint changes active state.
+	if (sound_devices.size() != device_count_ || active_outputs_changed)
 	{
 		updateOutputs(sound_devices);
 		device_count_ = (uint32_t)sound_devices.size();
@@ -1410,7 +1471,7 @@ void FxController::onSoundDeviceChange(std::vector<SoundDevice> sound_devices)
 
 				if (!FxModel::getModel().isPresetModified())
 				{
-					auto device_config = DeviceConfig::getDeviceConfig(settings_, getOutputName());
+					auto device_config = DeviceConfig::getDeviceConfig(settings_, sound_device.pwszID.c_str(), sound_device.deviceFriendlyName.c_str());
 					if (device_config.preset.isNotEmpty())
 					{
 						auto selected_preset = FxModel::getModel().selectPreset(device_config.preset, false);
@@ -1433,6 +1494,7 @@ void FxController::onSoundDeviceChange()
 
 		auto sound_devices = audio_passthru_->getSoundDevices(true);
 
+		auto previous_output_devices = active_output_devices_;
 		active_output_devices_.clear();
 
 		for (auto sound_device : sound_devices)
@@ -1443,8 +1505,31 @@ void FxController::onSoundDeviceChange()
 			}
 		}
 
+		bool active_outputs_changed = active_output_devices_.size() != previous_output_devices.size();
+		if (!active_outputs_changed)
+		{
+			for (auto& output_device : active_output_devices_)
+			{
+				bool found = false;
+				for (auto& previous_output_device : previous_output_devices)
+				{
+					if (output_device.pwszID == previous_output_device.pwszID)
+					{
+						found = true;
+						break;
+					}
+				}
+
+				if (!found)
+				{
+					active_outputs_changed = true;
+					break;
+				}
+			}
+		}
+
 		// Update the configuration as per the change in active devices and update the output device list in UI
-		if (sound_devices.size() != device_count_)
+		if (sound_devices.size() != device_count_ || active_outputs_changed)
 		{
 			DeviceConfig::updateDeviceConfigs(settings_, sound_devices);
 
@@ -1464,7 +1549,7 @@ void FxController::onSoundDeviceChange()
 
 				if (!FxModel::getModel().isPresetModified())
 				{
-					auto device_config = DeviceConfig::getDeviceConfig(settings_, getOutputName());
+					auto device_config = DeviceConfig::getDeviceConfig(settings_, output_device.pwszID.c_str(), output_device.deviceFriendlyName.c_str());
 					if (device_config.preset.isNotEmpty())
 					{
 						auto selected_preset = FxModel::getModel().selectPreset(device_config.preset, false);
@@ -1968,6 +2053,20 @@ bool FxController::isOutputDeviceConnected(const String& output_device_name)
 SoundDevice FxController::getPreferredOutput()
 {
 	auto device_configs = DeviceConfig::loadDeviceConfigs(settings_, "device_configs");
+
+	for (auto& device_config : device_configs)
+	{
+		if (device_config.device_id.isNotEmpty())
+		{
+			for (auto& device : active_output_devices_)
+			{
+				if (device_config.device_id == device.pwszID.c_str())
+				{
+					return device;
+				}
+			}
+		}
+	}
 
 	for (auto& device_config : device_configs)
 	{

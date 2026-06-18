@@ -36,6 +36,7 @@ namespace FxSound
         static juce::Array<DeviceConfig> loadDeviceConfigs(Settings& settings, juce::StringRef key);
         static void saveDeviceConfigs(Settings& settings, juce::StringRef key, const juce::Array<DeviceConfig>& device_configs);
 
+        static DeviceConfig getDeviceConfig(Settings& settings, juce::String device_id, juce::String device_name);
         static DeviceConfig getDeviceConfig(Settings& settings, juce::String device_name);
 
     private:

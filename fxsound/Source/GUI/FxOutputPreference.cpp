@@ -208,7 +208,8 @@ void FxOutputPreferenceListModel::updateDeviceConfig(const DeviceConfig device_c
 {
     for (auto i = 0; i < device_configs_.size(); i++)
     {
-        if (device_configs_[i].device_name == device_config.device_name)
+        if ((device_configs_[i].device_id.isNotEmpty() && device_configs_[i].device_id == device_config.device_id) ||
+            device_configs_[i].device_name == device_config.device_name)
         {
             device_configs_.getReference(i).preset = device_config.preset;
             break;

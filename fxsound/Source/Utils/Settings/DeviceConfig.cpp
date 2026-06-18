@@ -21,6 +21,30 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace FxSound
 {
+    static bool matchesDeviceId(const DeviceConfig& device_config, const SoundDevice& sound_device)
+    {
+        return device_config.device_id.isNotEmpty() && device_config.device_id == sound_device.pwszID.c_str();
+    }
+
+    static bool matchesDeviceName(const DeviceConfig& device_config, const SoundDevice& sound_device)
+    {
+        return device_config.device_name == sound_device.deviceFriendlyName.c_str();
+    }
+
+    static bool hasUniqueDeviceName(const std::vector<SoundDevice>& sound_devices, const SoundDevice& sound_device)
+    {
+        int matching_names = 0;
+        for (const auto& other_device : sound_devices)
+        {
+            if (other_device.isRealDevice && other_device.deviceFriendlyName == sound_device.deviceFriendlyName)
+            {
+                matching_names++;
+            }
+        }
+
+        return matching_names == 1;
+    }
+
     void DeviceConfig::initDeviceConfigs(Settings& settings, std::vector<SoundDevice>& sound_devices)
     {
         juce::Array<DeviceConfig> device_configs;
@@ -60,12 +84,38 @@ namespace FxSound
                 continue;
 
             bool device_found = false;
-            for (auto device_config : device_configs)
+            for (auto i = 0; i < device_configs.size(); i++)
             {
-                if (device_config.device_name == sound_device.deviceFriendlyName.c_str())
+                auto& device_config = device_configs.getReference(i);
+                if (matchesDeviceId(device_config, sound_device))
                 {
                     device_found = true;
+                    if (device_config.device_id != sound_device.pwszID.c_str() ||
+                        device_config.device_name != sound_device.deviceFriendlyName.c_str())
+                    {
+                        device_config.device_id = sound_device.pwszID.c_str();
+                        device_config.device_name = sound_device.deviceFriendlyName.c_str();
+                        save_config = true;
+                    }
                     break;
+                }
+            }
+
+            if (!device_found && hasUniqueDeviceName(sound_devices, sound_device))
+            {
+                for (auto i = 0; i < device_configs.size(); i++)
+                {
+                    auto& device_config = device_configs.getReference(i);
+                    if (matchesDeviceName(device_config, sound_device))
+                    {
+                        device_found = true;
+                        if (device_config.device_id != sound_device.pwszID.c_str())
+                        {
+                            device_config.device_id = sound_device.pwszID.c_str();
+                            save_config = true;
+                        }
+                        break;
+                    }
                 }
             }
             if (!device_found)
@@ -80,6 +130,29 @@ namespace FxSound
         {
             saveDeviceConfigs(settings, "device_configs", device_configs);
         }
+    }
+
+    DeviceConfig DeviceConfig::getDeviceConfig(Settings& settings, juce::String device_id, juce::String device_name)
+    {
+        juce::Array<DeviceConfig> device_configs = loadDeviceConfigs(settings, "device_configs");
+
+        for (auto device_config : device_configs)
+        {
+            if (device_id.isNotEmpty() && device_config.device_id == device_id)
+            {
+                return device_config;
+            }
+        }
+
+        for (auto device_config : device_configs)
+        {
+            if (device_config.device_name == device_name)
+            {
+                return device_config;
+            }
+        }
+
+        return {};
     }
 
     DeviceConfig DeviceConfig::getDeviceConfig(Settings& settings, juce::String device_name)
@@ -124,13 +197,14 @@ namespace FxSound
     juce::Array<DeviceConfig> DeviceConfig::removeDuplicates(const juce::Array<DeviceConfig>& device_configs)
     {
         juce::Array<DeviceConfig> result;
-        juce::StringArray duplicate_names;
+        juce::StringArray duplicate_keys;
 
         for (const auto& device_config : device_configs)
         {
-            if (!duplicate_names.contains(device_config.device_name))
+            auto duplicate_key = device_config.device_id.isNotEmpty() ? device_config.device_id : device_config.device_name;
+            if (!duplicate_keys.contains(duplicate_key))
             {
-                duplicate_names.add(device_config.device_name);
+                duplicate_keys.add(duplicate_key);
                 result.add(device_config);
             }
         }
