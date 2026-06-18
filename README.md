@@ -24,6 +24,8 @@ FxSound application requires FxSound Audio Enhancer virtual audio driver. So, to
 * Open [fxsound/Project/FxSound.sln](https://github.com/fxsound2/fxsound-app/blob/main/fxsound/Project/FxSound.sln) in Visual Studio
 * Build the required configuration and platform and run
 
+For command line build, installer, versioning, and fork release notes, see [docs/BUILD_RELEASE.md](./docs/BUILD_RELEASE.md).
+
 ### Build after exporting the project form Projucer
 FxSound application has three components. 
 1. FxSound GUI application which uses JUCE framework

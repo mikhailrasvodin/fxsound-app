@@ -144,12 +144,20 @@ namespace FxSound
             }
         }
 
+        DeviceConfig legacy_device_config;
+        auto legacy_device_config_count = 0;
         for (auto device_config : device_configs)
         {
-            if (device_config.device_name == device_name)
+            if (device_config.device_id.isEmpty() && device_config.device_name == device_name)
             {
-                return device_config;
+                legacy_device_config = device_config;
+                legacy_device_config_count++;
             }
+        }
+
+        if (legacy_device_config_count == 1)
+        {
+            return legacy_device_config;
         }
 
         return {};
