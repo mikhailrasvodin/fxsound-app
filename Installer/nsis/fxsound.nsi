@@ -314,7 +314,6 @@ Section "FxSound" SecMain
 
   SetOutPath "$INSTDIR\Apps"
   File "${APPS_DIR}\DfxSetupDrv.exe"
-  File "${APPS_DIR}\DfxInstall.dll"
 
   SetOutPath "$INSTDIR\Drivers\win10\x64"
   File "${DRIVERS_DIR}\win10\x64\fxdevcon64.exe"
