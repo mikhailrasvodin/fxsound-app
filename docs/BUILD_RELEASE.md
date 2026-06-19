@@ -15,6 +15,8 @@ installer.
 - The official FxSound installation, so the `FxSound Audio Enhancer` virtual
   audio driver is present.
 - Advanced Installer if you need to build the `.aip` installer projects.
+- NSIS if you need to build the free installer prototype under
+  `Installer/nsis`.
 
 ## Build the app
 
@@ -65,6 +67,57 @@ Before publishing an installer, verify that it includes:
 - the virtual audio driver package handled by the installer project
 - matching version metadata in the app resources and installer project
 
+## Build the NSIS installer
+
+The NSIS installer script is:
+
+```text
+Installer\nsis\fxsound.nsi
+```
+
+Build it with:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File Installer\nsis\build.ps1
+```
+
+The script currently packages the x64 app from `bin\x64` and writes the
+installer to:
+
+```text
+Installer\nsis\Output\fxsound_setup_1.2.10.0_x64.exe
+```
+
+The NSIS package uses the tracked Version14 driver files:
+
+```text
+Installer\Drivers\Version14\win10\x64
+Installer\Drivers\Version14\win7\x64
+```
+
+The x64 Version14 driver catalog and driver binary are signed by Microsoft
+Windows Hardware Compatibility Publisher. The helper executables and final
+installer executable still need release-time code signing before public
+distribution.
+
+To run the NSIS installer with an explicit diagnostic log:
+
+```powershell
+.\Installer\nsis\Output\fxsound_setup_1.2.10.0_x64.exe /LOGPATH="$env:TEMP\fxsound-nsis-install.log"
+```
+
+If `/LOGPATH=` is not provided, the installer writes to:
+
+```text
+%ProgramData%\FxSound\Logs\FxSound_NSIS_install.log
+```
+
+The uninstaller accepts the same option and otherwise writes to:
+
+```text
+%ProgramData%\FxSound\Logs\FxSound_NSIS_uninstall.log
+```
+
 ## Release from a fork
 
 1. Create a feature branch in the fork.
@@ -74,4 +127,3 @@ Before publishing an installer, verify that it includes:
 4. Open a pull request from the fork branch to the upstream repository.
 5. For a personal GitHub release, create a tag from the release commit and
    attach the built installer artifact to the release page.
-
